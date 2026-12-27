@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GST Invoice Manager — Cloud Synced</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Initial Session Loading View -->
+  <div id="loadingView" class="loading-screen">
+    <div class="spinner" aria-hidden="true"></div>
+    <strong>Connecting to GST Invoice Manager...</strong>
+    <span class="small muted">Restoring your secure session</span>
+  </div>
+
+  <!-- Auth View (Login / Sign Up / Reset Password) -->
+  <div id="authView" class="auth-shell hidden">
+    <div class="auth-grid">
+      <div class="auth-hero">
+        <div>
+          <div class="brand">GST <span>Invoice Manager</span></div>
+          <h1>Smart GST Billing, Reports &amp; Cloud Backup</h1>
+          <p>Create Tally-style GST tax invoices, manage HSN/SAC libraries, issue credit &amp; debit notes, and track receivables from any device.</p>
+          <ul class="auth-features">
+            <li><span class="dot">✓</span> Free PostgreSQL cloud database with per-user privacy (RLS)</li>
+            <li><span class="dot">✓</span> Automatic CGST / SGST / IGST &amp; Cess calculation</li>
+            <li><span class="dot">✓</span> 100 invoice themes, A4 PDF print &amp; GSTR-1 working export</li>
+            <li><span class="dot">✓</span> One-click import from previous browser local storage</li>
+          </ul>
+        </div>
+        <div class="auth-badge">Secured by Supabase Auth &amp; PostgreSQL Row-Level Security</div>
+      </div>
+
+      <div class="auth-panel">
+        <div id="authTabs" class="auth-tabs">
+          <button id="authTabLogin" type="button" class="active" onclick="switchAuthTab('login')">Sign In</button>
+          <button id="authTabSignup" type="button" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
+
+        <div id="authError" class="alert error hidden"></div>
+        <div id="authNotice" class="alert success hidden"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
+          <div>
+            <h2>Welcome back</h2>
+            <p class="sub small" style="margin:0">Sign in to access your invoices and business profile</p>
+          </div>
+          <div class="field">
+            <label for="loginEmail">Email address</label>
+            <input id="loginEmail" type="email" autocomplete="email" required placeholder="you@business.com">
+          </div>
+          <div class="field">
+            <label for="loginPass">Password</label>
+            <div class="pass-wrap">
+              <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Enter your password">
+              <button type="button" class="pass-toggle" onclick="togglePass('loginPass', this)">Show</button>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <button type="button" class="linkbtn small" onclick="switchAuthTab('forgot')">Forgot password?</button>
+          </div>
+          <button id="loginSubmitBtn" type="submit" class="primary">Sign In</button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signupForm" class="auth-form hidden" onsubmit="handleSignup(event)">
+          <div>
+            <h2>Create your free account</h2>
+            <p class="sub small" style="margin:0">Your invoices, customers &amp; reports sync safely to the cloud</p>
+          </div>
+          <div class="field">
+            <label for="signupName">Your name / business contact</label>
+            <input id="signupName" type="text" autocomplete="name" required placeholder="Rahul Sharma">
+          </div>
+          <div class="field">
+            <label for="signupEmail">Email address</label>
+            <input id="signupEmail" type="email" autocomplete="email" required placeholder="you@business.com">
+          </div>
+          <div class="field">
+            <label for="signupPass">Password (min 6 characters)</label>
+            <div class="pass-wrap">
+              <input id="signupPass" type="password" minlength="6" autocomplete="new-password" required placeholder="Create a strong password">
+              <button type="button" class="pass-toggle" onclick="togglePass('signupPass', this)">Show</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="signupConfirm">Confirm password</label>
+            <input id="signupConfirm" type="password" minlength="6" autocomplete="new-password" required placeholder="Re-enter password">
+          </div>
+          <button id="signupSubmitBtn" type="submit" class="primary">Create Free Account</button>
+        </form>
+
+        <!-- Forgot Password Form -->
+        <form id="forgotForm" class="auth-form hidden" onsubmit="handleForgotPassword(event)">
+          <div>
+            <h2>Reset password</h2>
+            <p class="sub small" style="margin:0">We'll email you a secure password recovery link</p>
+          </div>
+          <div class="field">
+            <label for="forgotEmail">Account email</label>
+            <input id="forgotEmail" type="email" autocomplete="email" required placeholder="you@business.com">
+          </div>
+          <button id="forgotSubmitBtn" type="submit" class="primary">Send Reset Link</button>
+          <button type="button" class="secondary" onclick="switchAuthTab('login')">Back to Sign In</button>
+        </form>
+
+        <!-- Password Recovery Form -->
+        <form id="resetPasswordForm" class="auth-form hidden" onsubmit="handleUpdateRecoveryPassword(event)">
+          <div>
+            <h2>Set a new password</h2>
+            <p class="sub small" style="margin:0">Choose a new password for your account</p>
+          </div>
+          <div class="field">
+            <label for="newPassword">New password (min 6 characters)</label>
+            <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required>
+          </div>
+          <div class="field">
+            <label for="newPasswordConfirm">Confirm new password</label>
+            <input id="newPasswordConfirm" type="password" minlength="6" autocomplete="new-password" required>
+          </div>
+          <button id="resetSubmitBtn" type="submit" class="primary">Update Password</button>
+        </form>
+
+        <!-- Verify Email Pending Card -->
+        <div id="verifyEmailCard" class="auth-form hidden">
+          <div>
+            <h2>Confirm your email</h2>
+            <p class="sub" style="margin:6px 0 0">We sent a verification link to <b id="verifyEmailAddr"></b>. Click the link in your inbox (check Spam too), then sign in.</p>
+          </div>
+          <button id="resendVerifyBtn" type="button" class="secondary" onclick="handleResendVerification()">Resend confirmation email</button>
+          <button type="button" class="primary" onclick="switchAuthTab('login')">Go to Sign In</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Time Business Profile Setup -->
+  <div id="setupView" class="setup hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="brand" style="color:#14233b;padding:0">GST <span>Invoice Manager</span></div>
+      <button type="button" class="secondary small" onclick="handleSignOut()">Sign out</button>
+    </div>
+    <h1 style="margin-top:12px">Set up your business</h1>
+    <p class="sub">Enter your business details to personalise your GST invoices. Your data is saved privately to your cloud database.</p>
+
+    <div id="setupLocalBanner" class="notice flex hidden">
+      <span><strong>Existing local data detected!</strong> We found previous GST Invoice Manager records in this browser.</span>
+      <button type="button" class="primary" onclick="migrateLocalStorageToCloud()">Import Local Data to Cloud</button>
+    </div>
+
+    <div class="formgrid two">
+      <div class="field"><label for="sName">Business / legal name *</label><input id="sName" required placeholder="ABC Private Limited"></div>
+      <div class="field"><label for="sGstin">GSTIN (optional)</label><input id="sGstin" maxlength="15" placeholder="27ABCDE1234F1Z5"></div>
+      <div class="field"><label for="sAddress">Registered address</label><input id="sAddress" placeholder="Street, city, PIN"></div>
+      <div class="field"><label for="sState">State *</label><select id="sState"></select></div>
+      <div class="field"><label for="sPhone">Phone</label><input id="sPhone" placeholder="+91 98765 43210"></div>
+      <div class="field"><label for="sEmail">Business email</label><input id="sEmail" type="email" placeholder="billing@company.com"></div>
+      <div class="field"><label for="sPrefix">Invoice prefix</label><input id="sPrefix" value="INV"></div>
+      <div class="field"><label for="sPan">PAN (optional)</label><input id="sPan" maxlength="10" placeholder="ABCDE1234F"></div>
+    </div>
+    <div class="actions">
+      <button id="saveSetupBtn" type="button" class="primary" onclick="saveSetup()">Save business profile</button>
+      <button type="button" class="secondary" onclick="document.getElementById('backupImport').click()">Restore backup JSON</button>
+    </div>
+    <p class="footnote">GSTIN is optional. Entering its first 2 digits automatically selects the matching state. Format validation is performed locally (live GSTN portal lookup is not connected).</p>
+  </div>
+
+  <!-- Main Workspace View -->
+  <div id="appView" class="app hidden">
+    <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleMobileMenu(false)"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">GST <span>Invoice Manager</span></div>
+      <div class="navlabel">Workspace</div>
+      <nav class="nav">
+        <button class="active" data-page="dashboard"><b>▦</b> Dashboard</button>
+        <button data-page="invoices"><b>▤</b> Invoices</button>
+        <button data-page="customers"><b>♙</b> Customers</button>
+        <button data-page="hsn"><b>▧</b> HSN / SAC Library</button>
+        <button data-page="notes"><b>▤</b> Credit / Debit Notes</button>
+        <button data-page="designs"><b>▣</b> Invoice Design</button>
+        <button data-page="reports"><b>▥</b> Reports &amp; Export</button>
+      </nav>
+      <div class="navlabel">Settings</div>
+      <nav class="nav">
+        <button data-page="business"><b>⚙</b> Business &amp; Account</button>
+      </nav>
+      <div class="sidefoot">
+        <div>Signed in as</div>
+        <div id="userEmailSide" class="user-chip">—</div>
+        <button type="button" class="signout-btn" onclick="handleSignOut()">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" type="button" class="mobile-menu-btn" aria-label="Toggle navigation" onclick="toggleMobileMenu()">☰</button>
+          <strong id="businessTop">Your Business</strong>
+        </div>
+        <div class="topbar-right">
+          <span id="syncStatus" class="sync-badge">● Cloud Synced</span>
+          <span class="topmeta">FY <b id="fyTop">2026–27</b></span>
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- Dashboard -->
+        <section id="dashboardPage">
+          <div class="pagehead">
+            <div>
+              <h1>Dashboard</h1>
+              <div class="sub">Live overview of your GST invoicing, taxes, and collections</div>
+            </div>
+            <button type="button" class="primary" onclick="newInvoice()">＋ Create invoice</button>
+          </div>
+
+          <div id="localMigrateBanner" class="notice flex hidden">
+            <span><strong>Old browser records found:</strong> Import your previous local GST invoices, customers &amp; notes into your cloud account.</span>
+            <div class="actions">
+              <button type="button" class="primary" onclick="migrateLocalStorageToCloud()">Import to Cloud</button>
+              <button type="button" class="secondary" onclick="dismissLocalMigration()">Dismiss</button>
+            </div>
+          </div>
+
+          <div class="cards">
+            <div class="card clickable" onclick="showPage('invoices')" title="View all invoices">
+              <div class="metric-label">Issued invoices ↗</div>
+              <div class="metric" id="mInvoices">0</div>
+              <div class="metric-note">Click to view all invoices</div>
+            </div>
+            <div class="card clickable" onclick="openDrilldown('sales')" title="View month-wise & invoice-wise sales">
+              <div class="metric-label">Net sales (after notes) ↗</div>
+              <div class="metric" id="mSales">₹0.00</div>
+              <div class="metric-note">Click for month &amp; invoice breakdown</div>
+            </div>
+            <div class="card clickable" onclick="openDrilldown('gst')" title="View month-wise GST breakdown">
+              <div class="metric-label">Net GST liability ↗</div>
+              <div class="metric" id="mTax">₹0.00</div>
+              <div class="metric-note">Click for month-wise GST details</div>
+            </div>
+            <div class="card clickable" onclick="showPage('customers')" title="View all customers">
+              <div class="metric-label">Customers ↗</div>
+              <div class="metric" id="mCustomers">0</div>
+              <div class="metric-note">Click to manage recipients</div>
+            </div>
+            <div class="card clickable" onclick="openDrilldown('received')" title="View month-wise & invoice-wise payments received">
+              <div class="metric-label">Payment received ↗</div>
+              <div class="metric" id="mReceived">₹0.00</div>
+              <div class="metric-note">Click for payment breakdown</div>
+            </div>
+            <div class="card clickable" onclick="openDrilldown('outstanding')" title="View month-wise & invoice-wise outstanding receivables">
+              <div class="metric-label">Outstanding receivables ↗</div>
+              <div class="metric" id="mPending">₹0.00</div>
+              <div class="metric-note">Click for pending receivables</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Sales, credit notes &amp; collections</h2>
+            <div class="formgrid four" id="salesAdjustments"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Monthly sales &amp; GST summary</h2>
+            <div class="toolbar">
+              <select id="dashFY" onchange="renderMonthlySummary()" style="max-width:180px"></select>
+              <span class="small muted">Credit notes reduce values; debit notes increase values.</span>
+            </div>
+            <div id="monthlySummary"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Payment position</h2>
+            <div id="paymentSummary"></div>
+          </div>
+
+          <div class="panel">
+            <h2>Recent invoices</h2>
+            <div id="recentTable"></div>
+          </div>
+        </section>
+
+        <!-- Invoices List -->
+        <section id="invoicesPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Invoices</h1>
+              <div class="sub">Create, filter, edit, print and track tax invoices</div>
+            </div>
+            <button type="button" class="primary" onclick="newInvoice()">＋ New invoice</button>
+          </div>
+          <div class="panel">
+            <div class="toolbar">
+              <input id="invoiceSearch" placeholder="Search invoice #, customer or GSTIN..." oninput="renderInvoices()" style="max-width:290px">
+              <select id="invoiceStatus" onchange="renderInvoices()" style="max-width:155px">
+                <option value="">All statuses</option>
+                <option value="Issued">Issued</option>
+                <option value="Draft">Draft</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <select id="invoicePayStatus" onchange="renderInvoices()" style="max-width:165px">
+                <option value="">All payments</option>
+                <option value="Paid">Paid</option>
+                <option value="Part-paid">Part-paid</option>
+                <option value="Unpaid">Unpaid</option>
+              </select>
+              <select id="invoiceSort" onchange="renderInvoices()" style="max-width:175px">
+                <option value="date_desc">Newest date first</option>
+                <option value="date_asc">Oldest date first</option>
+                <option value="total_desc">Highest amount</option>
+                <option value="total_asc">Lowest amount</option>
+              </select>
+            </div>
+            <div id="invoiceTable"></div>
+          </div>
+        </section>
+
+        <!-- Customers -->
+        <section id="customersPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Customers</h1>
+              <div class="sub">Saved recipients are available automatically when creating invoices</div>
+            </div>
+            <button type="button" class="primary" onclick="customerModal()">＋ Add customer</button>
+          </div>
+          <div class="panel">
+            <div class="toolbar">
+              <input id="customerSearch" placeholder="Search customers, GSTIN, city..." oninput="renderCustomers()" style="max-width:360px">
+            </div>
+            <div id="customerTable"></div>
+          </div>
+        </section>
+
+        <!-- HSN / SAC -->
+        <section id="hsnPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>HSN / SAC Library</h1>
+              <div class="sub">Manage frequently used codes and default GST / Cess rates</div>
+            </div>
+            <button type="button" class="primary" onclick="hsnModal()">＋ Add code</button>
+          </div>
+          <div class="panel">
+            <div class="toolbar">
+              <input id="hsnSearch" placeholder="Search code or description..." oninput="renderHsn()" style="max-width:360px">
+            </div>
+            <div id="hsnTable"></div>
+          </div>
+        </section>
+
+        <!-- Credit / Debit Notes -->
+        <section id="notesPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Credit / Debit Notes</h1>
+              <div class="sub">Issue GST credit notes and debit notes against original invoices</div>
+            </div>
+            <button type="button" class="primary" onclick="noteModal()">＋ Issue note</button>
+          </div>
+          <div class="notice">Notes are linked to original issued invoices and automatically factored into your monthly dashboard, receivables, and GSTR-1 working exports.</div>
+          <div class="panel">
+            <div id="notesTable"></div>
+          </div>
+        </section>
+
+        <!-- Design Gallery -->
+        <section id="designsPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Invoice Design Gallery</h1>
+              <div class="sub">Choose from 100 distinct invoice designs (10 color palettes × 10 layout styles)</div>
+            </div>
+            <button type="button" class="primary" onclick="newInvoice()">＋ Create invoice</button>
+          </div>
+          <div class="panel">
+            <div class="toolbar">
+              <input id="designSearch" placeholder="Search designs (e.g. Classic, Emerald, T024)..." oninput="renderDesignGallery()" style="max-width:330px">
+              <span class="small muted" id="activeDesignLabel"></span>
+            </div>
+            <div id="designGallery" class="design-grid"></div>
+          </div>
+        </section>
+
+        <!-- Reports & Export -->
+        <section id="reportsPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Reports &amp; Export</h1>
+              <div class="sub">Download accounting registers, GSTR-1 working JSON, or restore cloud backups</div>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Export &amp; Cloud Backup</h2>
+            <p class="sub">Download invoice registers as CSV, export structured GSTR-1 working files, or download/import a full JSON backup.</p>
+            <div class="actions">
+              <button type="button" class="primary" onclick="exportCSV()">Export invoice CSV</button>
+              <button type="button" class="secondary" onclick="openGstr1Modal()">Export GSTR-1 JSON</button>
+              <button type="button" class="secondary" onclick="exportJSON()">Download backup JSON</button>
+              <button type="button" class="secondary" onclick="document.getElementById('backupImport').click()">Import backup JSON</button>
+            </div>
+            <p class="footnote">GSTR-1 JSON is a structured working file. Validate it against the current GSTN offline utility schema for your return period before portal filing.</p>
+          </div>
+          <div class="panel">
+            <h2>Current summary</h2>
+            <div id="reportSummary"></div>
+          </div>
+        </section>
+
+        <!-- Business & Account Settings -->
+        <section id="businessPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1>Business &amp; Account</h1>
+              <div class="sub">Supplier details printed on invoices and account security</div>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Supplier Business Profile</h2>
+            <div class="formgrid two">
+              <div><label for="bName">Business name *</label><input id="bName"></div>
+              <div><label for="bGstin">GSTIN (optional)</label><input id="bGstin" maxlength="15"></div>
+              <div><label for="bAddress">Registered address</label><input id="bAddress"></div>
+              <div><label for="bState">State *</label><select id="bState"></select></div>
+              <div><label for="bPhone">Phone</label><input id="bPhone"></div>
+              <div><label for="bEmail">Email</label><input id="bEmail" type="email"></div>
+              <div><label for="bPan">PAN</label><input id="bPan" maxlength="10"></div>
+              <div><label for="bPrefix">Invoice prefix</label><input id="bPrefix"></div>
+            </div>
+            <div style="margin-top:16px">
+              <button id="updateBusinessBtn" type="button" class="primary" onclick="updateBusiness()">Save business profile</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Account &amp; Password</h2>
+            <div class="formgrid two">
+              <div>
+                <label for="accountEmailReadonly">Signed-in email</label>
+                <input id="accountEmailReadonly" readonly>
+              </div>
+              <div></div>
+              <div>
+                <label for="accountNewPass">New password (min 6 chars)</label>
+                <input id="accountNewPass" type="password" minlength="6" placeholder="Leave blank to keep current">
+              </div>
+              <div>
+                <label for="accountNewPassConfirm">Confirm new password</label>
+                <input id="accountNewPassConfirm" type="password" minlength="6" placeholder="Repeat new password">
+              </div>
+            </div>
+            <div class="actions" style="margin-top:16px">
+              <button type="button" class="secondary" onclick="handleChangePassword()">Update password</button>
+              <button type="button" class="danger-btn" onclick="handleSignOut()">Sign out</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Create / Edit Invoice Form -->
+        <section id="invoiceFormPage" class="hidden">
+          <div class="pagehead">
+            <div>
+              <h1 id="invoiceFormTitle">Create invoice</h1>
+              <div class="sub">Add recipient and line items to calculate GST</div>
+            </div>
+            <button type="button" class="secondary" onclick="showPage('invoices')">← Back to invoices</button>
+          </div>
+          <div class="notice">Tax type (CGST+SGST vs. IGST) is automatically determined from your supplier state, selected Place of Supply, and Supply Category.</div>
+
+          <div class="panel">
+            <h2>Invoice details</h2>
+            <div class="formgrid four">
+              <div><label for="iNumber">Invoice number *</label><input id="iNumber" placeholder="e.g. INV/2026-27/001" oninput="invoiceNoManual=true"></div>
+              <div><label for="iDate">Invoice date *</label><input id="iDate" type="date"></div>
+              <div><label for="iPos">Place of supply *</label><select id="iPos" onchange="renderTotals()"></select></div>
+              <div><label for="iTemplate">Invoice design</label><select id="iTemplate" onchange="setInvoiceTemplate(this.value)"></select></div>
+            </div>
+            <div class="formgrid two" style="margin-top:14px">
+              <div><label for="iReverse">Reverse charge</label><select id="iReverse"><option value="no">No</option><option value="yes">Yes</option></select></div>
+              <div><label for="iCategory">Supply category</label><select id="iCategory" onchange="renderTotals()"><option value="domestic">Regular domestic taxable supply</option><option value="sez">Supply to SEZ (zero-rated)</option><option value="export">Export (zero-rated)</option></select></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Buyer (Bill to) details</h2>
+            <div class="formgrid two">
+              <div><label for="iCustomer">Choose saved customer</label><select id="iCustomer" onchange="selectCustomer()"><option value="">New customer / manual entry</option></select></div>
+              <div><label for="iGstin">Buyer GSTIN (optional)</label><input id="iGstin" maxlength="15" placeholder="Buyer GSTIN" oninput="syncConsigneeFromBuyer()"></div>
+              <div><label for="iName">Buyer / Legal name *</label><input id="iName" placeholder="Buyer / legal name" oninput="syncConsigneeFromBuyer()"></div>
+              <div><label for="iAddress">Billing address (Bill to) *</label><input id="iAddress" placeholder="Street, city, PIN" oninput="syncConsigneeFromBuyer()"></div>
+              <div><label for="iState">Billing state *</label><select id="iState" onchange="syncConsigneeFromBuyer()"></select></div>
+              <div><label for="iPhone">Phone</label><input id="iPhone" placeholder="Phone number"></div>
+              <div><label for="iEmail">Email</label><input id="iEmail" type="email" placeholder="Email address"></div>
+            </div>
+            <div style="margin-top:12px">
+              <button type="button" class="secondary" onclick="lookupGSTIN()">Check GSTIN format &amp; match</button>
+              <span class="small muted" style="margin-left:9px">Validates format and checks your saved customers.</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:15px">
+              <h2 style="margin:0">Consignee (Ship to) details</h2>
+              <label style="display:flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-weight:600;color:#00a896">
+                <input id="iSameAsBuyer" type="checkbox" style="width:auto;margin:0" onchange="toggleSameAsBuyer()"> Same as Buyer (Bill to)
+              </label>
+            </div>
+            <div class="formgrid two">
+              <div><label for="iTrade">Consignee name (Ship to)</label><input id="iTrade" placeholder="Consignee name (if different from buyer)"></div>
+              <div><label for="iConsigneeGstin">Consignee GSTIN (optional)</label><input id="iConsigneeGstin" maxlength="15" placeholder="Consignee GSTIN"></div>
+              <div><label for="iShipAddress">Shipping address (Ship to)</label><input id="iShipAddress" placeholder="Delivery street, city, PIN"></div>
+              <div><label for="iShipState">Shipping state *</label><select id="iShipState"></select></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="pagehead" style="margin-bottom:12px">
+              <div>
+                <h2 style="margin:0">Invoice items</h2>
+                <div class="sub small">Discount is entered as an amount per line</div>
+              </div>
+              <button type="button" class="secondary" onclick="addItem()">＋ Add item</button>
+            </div>
+            <div class="tablewrap">
+              <table class="itemtable">
+                <thead>
+                  <tr>
+                    <th>HSN/SAC</th>
+                    <th>Description / narration</th>
+                    <th>Qty</th>
+                    <th>Unit</th>
+                    <th>Rate ₹</th>
+                    <th>Discount ₹</th>
+                    <th>GST % / Cess %</th>
+                    <th class="right">Taxable ₹</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="itemRows"></tbody>
+              </table>
+              <datalist id="hsnOptions"></datalist>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="formgrid two">
+              <div><label for="iIrn">IRN (if applicable)</label><input id="iIrn" placeholder="Enter IRN after IRP generation"></div>
+              <div><label for="iNotes">Additional notes</label><input id="iNotes" placeholder="Payment terms / remarks"></div>
+            </div>
+            <div class="totals" id="invoiceTotals" style="margin-top:18px"></div>
+            <div class="actions" style="justify-content:flex-end;margin-top:18px">
+              <button id="saveDraftBtn" type="button" class="secondary" onclick="saveInvoice(true)">Save draft</button>
+              <button id="saveIssueBtn" type="button" class="primary" onclick="saveInvoice(false)">Save &amp; issue invoice</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Hidden file input shared by Setup & Reports for JSON backup import -->
+  <input id="backupImport" type="file" accept="application/json,.json" class="hidden" onchange="importBackup(this.files[0]);this.value=''">
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
